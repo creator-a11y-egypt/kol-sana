@@ -37,6 +37,10 @@
   .pop { animation: pop .9s cubic-bezier(.2,1.4,.4,1); }
   @keyframes pop { from { transform: scale(2.4); opacity: 0; } }
   .hint { margin-top: 18px; opacity: .8; }
+  .clock { display: flex; justify-content: center; gap: clamp(10px, 3.5vw, 28px); margin: 14px auto 6px; }
+  .clock .unit { display: grid; justify-items: center; }
+  .clock b { font: 400 clamp(2.8rem, 15vw, 7rem)/1 "DM Serif Display", Georgia, serif; color: #ffcf6b; font-variant-numeric: tabular-nums; text-shadow: 0 0 30px #ffb23d70; }
+  .clock small { font-size: clamp(.85rem, 3.2vw, 1.1rem); opacity: .8; margin-top: 6px; }
   .scroll-cue { display: inline-block; margin-top: 28px; color: #ffcf6b; text-decoration: none; font-size: 1.15rem; animation: bob 1.6s ease-in-out infinite alternate; }
   @keyframes bob { to { transform: translateY(8px); } }
 
@@ -267,20 +271,47 @@
   sc.focus({ preventScroll: true });
 
   // ---- Countdown ----
+  // Counts down live to 1 January 00:00 on her phone; the last 10 seconds are the big digits.
+  // Opened after midnight, it does a short 10…1 instead.
+  const pad = n => String(n).padStart(2, '0');
   function startCountdown() {
     const stage = $('stage');
-    let n = 10;
-    const step = () => {
-      if (n > 0) {
-        stage.innerHTML = `<span class="big pop">${n}</span>`;
-        n--; setTimeout(step, calm ? 250 : 1000);
-        return;
+    const target = new Date(YEAR, 0, 1, 0, 0, 0).getTime();
+    const celebrate = () => { skyOpen = true; scene(0); show(7000, 450); };
+    if (target - Date.now() <= 0) {
+      let n = 10;
+      const step = () => {
+        if (n > 0) {
+          stage.innerHTML = `<span class="big pop">${n}</span>`;
+          n--; setTimeout(step, calm ? 250 : 1000);
+          return;
+        }
+        celebrate();
+      };
+      return step();
+    }
+    skyOpen = 'wait';
+    stage.innerHTML = `<p class="kicker pop">Until ${YEAR}</p>
+      <div class="clock pop">${['days', 'hours', 'minutes', 'seconds'].map(u =>
+        `<div class="unit" data-u="${u}"><b>00</b><small>${u}</small></div>`).join('')}</div>
+      <p class="hint">Stay with me until midnight ❤️</p>`;
+    let lastBig = -1;
+    const tickClock = () => {
+      const left = target - Date.now();
+      if (left <= 0) { skyOpen = false; return celebrate(); }
+      const s = Math.ceil(left / 1000);
+      if (s <= 10) {
+        if (s !== lastBig) { lastBig = s; stage.innerHTML = `<span class="big pop">${s}</span>`; }
+      } else {
+        const parts = { days: Math.floor(s / 86400), hours: Math.floor(s / 3600) % 24, minutes: Math.floor(s / 60) % 60, seconds: s % 60 };
+        for (const [u, v] of Object.entries(parts)) {
+          const el = stage.querySelector(`[data-u="${u}"]`);
+          if (el) { el.querySelector('b').textContent = pad(v); el.hidden = u === 'days' && v === 0; }
+        }
       }
-      skyOpen = true;
-      scene(0);
-      show(7000, 450);
+      setTimeout(tickClock, Math.min(1000, (left % 1000) || 1000) + 15);
     };
-    step();
+    tickClock();
   }
 
   // ---- Scenes after midnight: each tap goes to the next one ----
